@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPR Record</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, readable at arm's length in the middle of a code
+   IDEA: a defibrillator monitor on top, the crash-cart record sheet beneath
+   PICTURE: dark monitor panel with two progress rings (CPR cycle red, adrenaline blue) and an ECG trace
+   COLOUR and TYPE: soft white page, charcoal monitor, signal red, drug blue, ROSC green; Plex Thai + Archivo numerals
+   LAYOUT: sticky monitor, grouped action pads, vertical timeline, folded form cards */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f4f6,#0a0c0f);--card:light-dark(#fff,#15181d);--ink:light-dark(#14171c,#eef0f3);--mut:light-dark(#5f6672,#98a0ac);--line:light-dark(#e3e6ea,#262a31);
+  --mon:#0f1216;--monl:#1b2027;--red:#e5384c;--redt:light-dark(#fdecee,#2a1418);--blue:light-dark(#2563eb,#5b8ff9);--bluet:light-dark(#eaf1ff,#121c30);
+  --ok:light-dark(#0f8a57,#34c98a);--okt:light-dark(#e6f6ee,#0f2219);--warn:#f59e0b;--sh:0 1px 2px #0000000d,0 4px 14px #0000000f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:Archivo,"IBM Plex Sans Thai",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:6px 14px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.6}
+
+/* top bar */
+header{background:var(--mon);color:#fff;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px max(3vw,12px)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{width:36px;height:36px;border-radius:10px;background:var(--red);display:grid;place-items:center}
+.brand .logo svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:18px;margin:0;line-height:1.15}
+h1 small{display:block;font-size:12px;font-weight:400;color:#9aa3af}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{background:var(--monl);border-color:#2b313a;color:#e6e9ee;min-height:40px;font-size:14px;padding:4px 12px}
+.tools button[aria-pressed=false]{color:#8b94a1}
+
+/* monitor */
+.mon{position:sticky;top:0;z-index:5;background:var(--mon);color:#fff;padding:8px max(3vw,12px) 14px;box-shadow:0 6px 16px #0003}
+.mtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14px;color:#aab2bd;margin-bottom:8px}
+.live{display:inline-flex;align-items:center;gap:6px;font-weight:600;letter-spacing:.02em;padding:3px 10px;border-radius:99px;background:#232932;color:#aab2bd}
+.live i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.live.on{background:#3a1218;color:#ff7a88}.live.on i{animation:pl 1s ease-in-out infinite}
+.live.done{background:#0f2a1d;color:#4ade80}
+@keyframes pl{50%{opacity:.25}}
+.tot{margin-left:auto;display:flex;align-items:baseline;gap:8px}
+.tot b{font-size:clamp(24px,5vw,34px);color:#fff;font-weight:800}
+.ecg{height:26px;width:100%;display:block;margin:-2px 0 6px}
+.ecg path{fill:none;stroke:#34c98a;stroke-width:2;stroke-dasharray:6 600;stroke-dashoffset:0}
+.mon.run .ecg path{stroke-dasharray:none;opacity:.85}
+.rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.t{--tc:#ff4d61;--tb:#1f1418;background:var(--tb);border-radius:18px;padding:12px;display:flex;gap:14px;align-items:center;border:2px solid color-mix(in srgb,var(--tc) 55%,transparent);position:relative;transition:box-shadow .3s}
+.t.adr{--tc:#5b8ff9;--tb:#141b2a}
+.ring{--p:0;--c:var(--red);width:clamp(92px,18vw,132px);aspect-ratio:1;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:conic-gradient(var(--c) calc(var(--p)*1turn),#2c333d 0)}
+.ring>div{width:calc(100% - 16px);aspect-ratio:1;border-radius:50%;background:var(--tb);display:grid;place-items:center;text-align:center}
+.t.adr .ring{--c:#5b8ff9}
+.ring .v{font-size:clamp(24px,5.4vw,40px);font-weight:800;line-height:1}
+.t .meta{display:grid;gap:2px}
+.t .lab{font-size:15px;font-weight:600;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.t .lab .num{font-size:13px;font-weight:600;background:#2c333d;color:#cfd5dd;border-radius:99px;padding:1px 8px}
+.t .sub{font-size:14px;color:#aab2bd;min-height:21px}
+.t .lab .num:empty{display:none}
+.t.pre{border-color:var(--warn);box-shadow:0 0 14px #f59e0b55}.t.pre .sub{color:#fbbf24}
+.t.due{border-color:var(--tc);animation:glow 1.1s ease-in-out infinite}.t.due .sub{color:#fff;font-weight:600}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tc) 70%,transparent),0 0 8px 1px color-mix(in srgb,var(--tc) 50%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--tc) 45%,transparent),0 0 34px 10px color-mix(in srgb,var(--tc) 75%,transparent)}}
+.t.adr{cursor:pointer;-webkit-tap-highlight-color:transparent}.t.adr:active{transform:scale(.98)}.t.adr:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tap{font-size:12px;color:#9db8ff;font-weight:600}.t.adr.due .tap{color:#fff}
+.ack{display:none;margin-top:6px;background:#fff;color:#111;border:0;font-weight:700;min-height:40px;font-size:14px}
+.t.due .ack{display:inline-flex}
+
+main{padding:16px max(3vw,12px) 70px;max-width:1240px;margin:0 auto}
+.start{display:flex;width:100%;min-height:68px;font-size:21px;font-weight:700;background:var(--red);color:#fff;border:0;border-radius:16px;margin-bottom:14px;box-shadow:0 6px 18px #e5384c55}
+.start svg{width:26px;height:26px;fill:#fff;stroke:none}
+.start.run{background:var(--card);color:var(--red);border:2px solid var(--red);box-shadow:none}
+.start.run svg{fill:var(--red)}
+.start.re{background:var(--ink);color:var(--bg);box-shadow:none}.start.re svg{fill:var(--bg)}
+
+.panel{background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:14px;margin-bottom:14px}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:15px;font-weight:600;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.grid button{min-height:66px;font-size:16px;text-align:left;justify-content:flex-start;line-height:1.25;border:0;background:light-dark(#f1f3f5,#1d2127);font-weight:600;padding:10px 12px}
+.grid button span{display:block}
+.grid button small{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:2px}
+.grid button svg.i{width:24px;height:24px}
+.b-red{background:var(--redt)!important;color:light-dark(#b3192d,#ff8593)!important}
+.b-red.solid{background:var(--red)!important;color:#fff!important}.b-red.solid small{color:#ffe0e4!important}
+.b-blue{background:var(--bluet)!important;color:var(--blue)!important}
+.b-blue.solid{background:var(--blue)!important;color:#fff!important}.b-blue.solid small{color:#e3ecff!important}
+.b-ok{background:var(--ok)!important;color:#fff!important}.b-ok small{color:#dcfce7!important}
+.settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.hint{font-size:14px;color:var(--mut);margin:10px 0 0;display:flex;gap:8px;align-items:flex-start}
+.hint svg{margin-top:2px;width:18px;height:18px}
+
+.cnt{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-bottom:14px}
+.cnt div{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:10px 12px}
+.cnt small{display:block;font-size:13px;color:var(--mut)}
+.cnt b{font-family:Archivo,sans-serif;font-size:24px;font-weight:800}
+
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:auto 14px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;position:relative}
+.tl li::before{content:"";position:absolute;left:105px;top:0;bottom:0;width:2px;background:var(--line)}
+.tl .tm{text-align:right;width:90px}.tl .tm b{display:block;font-size:15px}.tl .tm small{font-size:12px;color:var(--mut)}
+.tl .dot{width:14px;height:14px;border-radius:50%;background:var(--mut);margin-top:4px;position:relative;z-index:1;box-shadow:0 0 0 3px var(--card)}
+.tl .cpr .dot{background:var(--red)}.tl .shock .dot{background:#f97316}.tl .drug .dot{background:var(--blue)}.tl .rhy .dot{background:#a855f7}.tl .rosc .dot{background:var(--ok)}.tl .end .dot{background:var(--ink)}
+.tl .tx{padding-top:1px}
+.tl .x{min-height:34px;padding:2px 10px;font-size:13px;color:var(--mut);background:transparent}
+.empty{color:var(--mut);padding:18px 4px;text-align:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts button{flex:1 1 200px}
+
+details.panel{padding:0}
+details.panel summary{list-style:none;cursor:pointer;padding:14px;display:flex;justify-content:space-between;align-items:center;font-weight:600;min-height:52px}
+details.panel summary::-webkit-details-marker{display:none}
+details.panel summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s}
+details[open].panel summary::after{transform:rotate(-135deg)}
+details.panel>div{padding:0 14px 14px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+label{display:block;font-size:14px;color:var(--mut)}
+input,select,textarea{display:block;width:100%;min-height:46px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:light-dark(#fafbfc,#0f1216);margin-top:4px}
+textarea{min-height:96px}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.chk label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:46px;padding:4px 12px;border:1px solid var(--line);border-radius:10px}
+.chk input{width:20px;min-height:20px;margin:0;accent-color:var(--red)}
+.ref{font-size:13px;color:var(--mut);margin-top:16px}
+
+dialog{border:0;border-radius:20px;padding:20px;max-width:460px;width:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0007}
+dialog::backdrop{background:#0a0c10b3;backdrop-filter:blur(2px)}
+dialog h2{font-size:20px;margin:0 0 10px}
+dialog .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog .grid button{justify-content:center;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#pop,#apop{max-width:560px;border-top:10px solid var(--red);padding:22px}
+#apop{border-top-color:var(--blue)}
+#pop h2,#apop h2{font-size:26px;color:var(--red);margin:0;line-height:1.15}
+#apop h2,#apop .over{color:var(--blue)}
+#pop .over,#apop .over{font-family:Archivo,sans-serif;font-size:60px;font-weight:800;line-height:1;margin:8px 0;color:var(--red)}
+#pop p,#apop p{margin:4px 0 14px;font-size:17px}
+#pop .grid button,#apop .grid button{min-height:70px;font-size:19px;font-weight:700}
+#pop .row button,#apop .row button{flex:1 1 160px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 24px)}
+.toast.on{opacity:1}
+#rep{position:fixed;left:-12000px;top:0;width:794px;background:#fff;color:#000;padding:40px 44px;font:14px/1.45 "IBM Plex Sans Thai",sans-serif}
+#rep h1{font-size:22px;margin:0 0 2px;color:#000}
+#rep h3{font-size:16px;margin:18px 0 6px;border-bottom:2px solid #000;padding-bottom:3px}
+#rep table{font-size:13px;width:100%;border-collapse:collapse}
+#rep td,#rep th{border:1px solid #999;padding:4px 6px;color:#000;text-align:left;vertical-align:top}
+#rep th{background:#eee;font-weight:700}
+#rep .k{color:#555;width:22%}
+#rep .sig{display:flex;justify-content:space-between;gap:30px;margin-top:40px}
+#rep .sig div{flex:1;text-align:center;border-top:1px dotted #000;padding-top:6px}
+#rep .shock td{background:#fde4e7}#rep .drug td{background:#e6eefc}#rep .rosc td{background:#e2f6ea}
+@media (prefers-reduced-motion:reduce){.t.due{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--tc) 45%,transparent),0 0 30px 8px color-mix(in srgb,var(--tc) 70%,transparent)}.live.on i{animation:none}}
+@media(max-width:600px){
+  h1 small{display:none}.tools button{padding:4px 10px}
+  .mon{padding:6px 10px 10px}.mtop{margin-bottom:4px}.ecg{display:none}
+  .rings{gap:6px}.t{flex-direction:column;gap:6px;padding:10px 8px;text-align:center}.t .meta{justify-items:center}
+  .ring{width:min(26vw,96px)}.t .sub{font-size:12px;min-height:34px}.t .lab{font-size:14px;justify-content:center}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid button{min-height:62px;font-size:15px}
+  .tl li{grid-template-columns:72px 14px minmax(0,1fr) auto;gap:8px}.tl li::before{left:86px}.tl .tm{width:72px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><polyline points="2 12 6 12 9 5 13 19 16 12 22 12"/></svg></div>
+    <h1>CPR Record<small>บันทึกการช่วยฟื้นคืนชีพ · ACLS TRC 2025</small></h1></div>
+  <div class="tools">
+    <button id="bSound" type="button"></button>
+    <button id="bVoice" type="button"></button>
+    <button id="bTest" type="button" data-ic="bell">ทดสอบเสียง</button>
+  </div>
+</header>
+
+<div class="mon" id="mon">
+  <div class="mtop" id="tTotal">
+    <span class="live" id="live"><i></i><span id="liveT">STANDBY</span></span>
+    <span id="sTotal">ยังไม่เริ่ม</span>
+    <span class="num" id="clock"></span>
+    <span class="tot">เวลารวม <b class="num" id="vTotal">00:00</b></span>
+  </div>
+  <svg class="ecg" viewBox="0 0 600 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14h60l6-8 6 16 6-20 6 22 6-10h80l6-8 6 16 6-20 6 22 6-10h80l6-8 6 16 6-20 6 22 6-10h80l6-8 6 16 6-20 6 22 6-10h80l6-8 6 16 6-20 6 22 6-10h40"/></svg>
+  <div class="rings">
+    <div class="t cpr" id="tCpr">
+      <div class="ring" id="rCpr"><div><div class="v num" id="vCpr">2:00</div></div></div>
+      <div class="meta"><div class="lab">รอบ CPR 2 นาที <span id="cycNo" class="num"></span></div><div class="sub" id="sCpr">นับถอยหลัง</div><button class="ack" type="button" data-ack="cpr">รับทราบ</button></div>
+    </div>
+    <div class="t adr" id="tAdr" role="button" tabindex="0" aria-label="แตะเพื่อบันทึก Adrenaline 1 mg">
+      <div class="ring" id="rAdr"><div><div class="v num" id="vAdr">--:--</div></div></div>
+      <div class="meta"><div class="lab">Adrenaline <span id="adrNo" class="num"></span></div><div class="sub" id="sAdr">ยังไม่ได้ให้</div><div class="tap">แตะเพื่อบันทึกให้ยา</div></div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <button class="start" id="bStart" type="button"></button>
+
+  <div class="panel">
+    <div class="ph"><span>จังหวะหัวใจและไฟฟ้า</span></div>
+    <div class="grid">
+      <button class="b-red solid" data-act="rhythm" data-ic="pulse" type="button"><span>ตรวจ Rhythm<small>จบรอบ → เริ่มรอบใหม่</small></span></button>
+      <button class="b-red" data-act="shock" data-ic="bolt" type="button"><span>Shock<small>บันทึกพลังงาน (J)</small></span></button>
+      <button class="b-ok" data-act="rosc" data-ic="check" type="button"><span>ROSC<small>มีชีพจรกลับมา</small></span></button>
+      <button data-act="swap" data-ic="swap" type="button"><span>เปลี่ยนคนกด<small>ทุก 2 นาที</small></span></button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>ยา</span></div>
+    <div class="grid">
+      <button class="b-blue solid" data-act="adr" data-ic="syringe" type="button"><span>Adrenaline 1 mg<small>IV/IO · เริ่มนับใหม่</small></span></button>
+      <button class="b-blue" data-act="amio" data-ic="syringe" type="button"><span>Amiodarone<small>300 → 150 mg</small></span></button>
+      <button class="b-blue" data-act="lido" data-ic="syringe" type="button"><span>Lidocaine<small>1–1.5 → 0.5–0.75 mg/kg</small></span></button>
+      <button class="b-blue" data-act="bicarb" data-ic="drop" type="button"><span>7.5% NaHCO₃<small>1 mEq/kg · 50 mL</small></span></button>
+      <button class="b-blue" data-act="glu" data-ic="drop" type="button"><span>50% Glucose<small>50 mL IV</small></span></button>
+      <button class="b-blue" data-act="calc" data-ic="drop" type="button"><span>10% Ca gluconate<small>10–30 mL IV ช้า ๆ</small></span></button>
+    </div>
+    <p class="hint" id="algoHint"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h0M11 12h1v5h1"/></svg><span>VF/pVT → Shock แล้ว CPR ทันที · Adrenaline หลัง shock ครั้งที่ 2 · Amiodarone/Lidocaine หลัง shock ครั้งที่ 3 · Asystole/PEA → Adrenaline โดยเร็วที่สุด</span></p>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>หัตถการและอื่น ๆ</span></div>
+    <div class="grid">
+      <button data-act="iv" data-ic="drop" type="button"><span>เปิด IV / IO</span></button>
+      <button data-act="airway" data-ic="lungs" type="button"><span>Advanced airway<small>ETT / SGA · ETCO₂</small></span></button>
+      <button data-act="other" data-ic="note" type="button"><span>บันทึกอื่น ๆ<small>พิมพ์เอง</small></span></button>
+      <button data-act="undo" data-ic="undo" type="button"><span>ยกเลิกล่าสุด</span></button>
+      <button data-act="end" data-ic="stop" type="button"><span>ยุติการช่วยชีวิต<small>หยุดนาฬิกา</small></span></button>
+    </div>
+  </div>
+
+  <div class="cnt" id="cnt"></div>
+
+  <div class="panel">
+    <div class="ph"><span>Timeline</span><span id="evN" class="num"></span></div>
+    <ol class="tl" id="log"></ol>
+    <div class="acts">
+      <button id="bPdf" class="b-blue solid" data-ic="file" type="button">ดาวน์โหลด PDF</button>
+      <button id="bCopy" data-ic="copy" type="button">คัดลอกสรุป</button>
+      <button id="bNew" data-ic="plus" type="button">เริ่มเคสใหม่</button>
+    </div>
+  </div>
+
+  <details class="panel">
+    <summary>ตั้งค่าการเตือน</summary>
+    <div class="settings">
+      <label>รอบให้ Adrenaline (ทุก 3–5 นาที)
+        <select id="adrInt"><option value="180">ทุก 3 นาที</option><option value="240" selected>ทุก 4 นาที</option><option value="300">ทุก 5 นาที</option></select>
+      </label>
+      <label>เตือนล่วงหน้าก่อนครบรอบ
+        <select id="preSec"><option value="10">10 วินาที</option><option value="15" selected>15 วินาที</option><option value="30">30 วินาที</option></select>
+      </label>
+    </div>
+  </details>
+
+  <details class="panel" open>
+    <summary>ข้อมูลผู้ป่วย</summary>
+    <div class="form" id="info">
+      <label>ชื่อ–สกุล<input data-k="name"></label>
+      <label>HN<input data-k="hn" inputmode="numeric"></label>
+      <label>AN<input data-k="an"></label>
+      <label>อายุ (ปี)<input data-k="age" inputmode="numeric"></label>
+      <label>น้ำหนัก (kg)<input data-k="wt" inputmode="decimal"></label>
+      <label>หอผู้ป่วย / เตียง<input data-k="bed"></label>
+      <label>การวินิจฉัย<input data-k="dx"></label>
+      <label>เวลาพบผู้ป่วยหมดสติ<input data-k="found" type="time"></label>
+      <label>Witnessed arrest<select data-k="wit"><option></option><option>Witnessed</option><option>Unwitnessed</option></select></label>
+      <label>Rhythm แรก<select data-k="r1"><option></option><option>VF</option><option>Pulseless VT</option><option>PEA</option><option>Asystole</option></select></label>
+      <label>สาเหตุที่สงสัย<input data-k="cause"></label>
+      <label>ผลลัพธ์<select data-k="out"><option></option><option>ROSC</option><option>ROSC แล้ว arrest ซ้ำ</option><option>เสียชีวิต</option><option>ส่งต่อ ICU / หน่วยอื่น</option></select></label>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>ทีมช่วยชีวิต</summary>
+    <div class="form">
+      <label>Team leader<input data-k="lead"></label>
+      <label>Airway<input data-k="air"></label>
+      <label>กดหน้าอก<input data-k="comp"></label>
+      <label>Defibrillator / Monitor<input data-k="defib"></label>
+      <label>ให้ยา<input data-k="med"></label>
+      <label>ผู้บันทึก<input data-k="rec"></label>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>ค้นหาสาเหตุที่แก้ไขได้ (5H / 5T)</summary>
+    <div class="chk" id="ht"></div>
+  </details>
+
+  <details class="panel">
+    <summary>หมายเหตุเพิ่มเติม</summary>
+    <div><textarea data-k="note" placeholder="เช่น ผล ABG, ETCO₂, K⁺, การตัดสินใจของแพทย์, การแจ้งญาติ"></textarea></div>
+  </details>
+
+  <p class="ref">อ้างอิง: Adult Cardiac Arrest Algorithm, Thai Resuscitation Council มิถุนายน 2569 (ACLS 2025) · ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ควรคัดลอกสรุปหรือดาวน์โหลด PDF ไปบันทึกในเวชระเบียน · เปิดหน้าจอค้างไว้ระหว่างใช้งาน</p>
+</main>
+
+<dialog id="dlg"><h2 id="dTitle"></h2><div id="dBody"></div><div class="row" style="margin:12px 0 0"><button id="dCancel" type="button">ยกเลิก</button></div></dialog>
+<dialog id="pop" aria-labelledby="popT">
+  <h2 id="popT">ครบ 2 นาที — CPR รอบที่ <span id="popNo"></span></h2>
+  <div class="over" id="popOver">+0:00</div>
+  <p><b>หยุดกดหน้าอกไม่เกิน 10 วินาที</b> · ตรวจ rhythm พร้อมคลำชีพจร · เปลี่ยนคนกด</p>
+  <div class="grid" id="popR"></div>
+  <div class="row" style="margin:10px 0 0">
+    <button id="popMute" type="button">หยุดเสียง</button>
+    <button id="popCont" type="button">CPR ต่ออีกรอบ (ไม่บันทึก rhythm)</button>
+  </div>
+</dialog>
+<dialog id="apop" aria-labelledby="apT">
+  <h2 id="apT">ถึงเวลาให้ Adrenaline</h2>
+  <div class="over" id="apOver">+0:00</div>
+  <p>Adrenaline 1 mg IV/IO · ครั้งที่ <b id="apNo"></b> · ให้ครั้งล่าสุด <b id="apLast"></b> (ทุก <span id="apInt"></span> นาที)</p>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr)"><button id="apGive" class="b-blue" type="button">ให้แล้ว — บันทึก Adrenaline 1 mg</button></div>
+  <div class="row" style="margin:10px 0 0">
+    <button id="apMute" type="button">หยุดเสียง</button>
+    <button id="apLater" type="button">ยังไม่ให้ (ปิดหน้าต่าง)</button>
+  </div>
+</dialog>
+<div id="rep" aria-hidden="true"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const HT=['Hypovolemia','Hypoxia','Hydrogen ion (acidosis)','Hypo-/Hyperkalemia','Hypothermia','Thrombosis, cardiac','Thrombosis, pulmonary','Tamponade, cardiac','Tension pneumothorax','Toxins'];
+const CYCLE=120;
+const IC={pulse:'<polyline points="2 12 6 12 9 5 13 19 16 12 22 12"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  syringe:'<path d="m18 2 4 4M17 7l3-3M19 9 9 19H5v-4L15 5zM9 11l4 4M5 19l-3 3"/>',drop:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  lungs:'<path d="M12 3v9M12 12c-1-2-3-3-5-1-2 2-3 6-3 8 0 1 1 2 2 2 3 0 6-1 6-4zM12 12c1-2 3-3 5-1 2 2 3 6 3 8 0 1-1 2-2 2-3 0-6-1-6-4z"/>',
+  swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',check:'<path d="M20 6 9 17l-5-5"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  undo:'<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>',note:'<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"/>',
+  file:'<path d="M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14l3 3 3-3"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  sound:'<path d="M11 5 6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',mute:'<path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/>',
+  voice:'<path d="M4 6h16v10H9l-5 4z"/><path d="M8 11h0M12 11h0M16 11h0"/>'};
+const OTH=['7.5% NaHCO₃','50% Glucose','10% Calcium gluconate'];
+const cntOf=n=>S.events.filter(e=>e.text.startsWith(n+' ')).length;
+const othTxt=()=>OTH.map(n=>n+' '+cntOf(n)+' ครั้ง').join(' · ');
+const KEY='cpr-record-v1';
+const blank=()=>({startAt:null,endAt:null,cycleStart:null,cycleNo:0,pauseAt:null,adrAt:null,adrCount:0,amio:0,lido:0,shocks:0,events:[],info:{},ht:{},muted:false,voice:false,adrInt:240,preSec:15});
+let S=blank();
+try{const j=localStorage.getItem(KEY);if(j)S=Object.assign(blank(),JSON.parse(j))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- sound ---------- */
+let ac=null;
+const audio=()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}return ac};
+function beep(f=880,ms=180,n=1,gap=120){const a=audio();if(!a||S.muted)return;let t=a.currentTime+.02;for(let i=0;i<n;i++){const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.connect(g).connect(a.destination);o.start(t);o.stop(t+ms/1000+.02);t+=(ms+gap)/1000}}
+function say(txt){if(S.muted||!S.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='th-TH';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+const alarm={cpr:{state:'',ack:false,last:0},adr:{state:'',ack:false,last:0}};
+
+/* ---------- helpers ---------- */
+const now=()=>Date.now();
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const mm2=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+const hhmm=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const elapsed=t=>S.startAt?mm2((t-S.startAt)/1000):'--';
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+function log(text,kind=''){S.events.push({t:now(),text,kind});save();render()}
+const running=()=>S.startAt&&!S.endAt;
+
+/* ---------- actions ---------- */
+function startCode(){audio();if(S.startAt&&!S.endAt){toast('CODE เริ่มไปแล้ว');return}
+  if(S.endAt){S.endAt=null;log('กลับมาเริ่ม CPR อีกครั้ง (re-arrest)','cpr')}
+  else{S.startAt=now();log('เริ่ม CPR (กดหน้าอก)','cpr')}
+  newCycle(false);keepAwake()}
+function newCycle(doLog=true){closePop();S.cycleStart=now();S.pauseAt=null;S.cycleNo++;alarm.cpr={state:'',ack:false,last:0};if(doLog)log('เริ่ม CPR รอบที่ '+S.cycleNo,'cpr');else{save();render()}}
+function giveAdr(){closeApop();S.adrCount++;S.adrAt=now();alarm.adr={state:'',ack:false,last:0};log('Adrenaline 1 mg IV/IO ครั้งที่ '+S.adrCount,'drug')}
+
+function choose(title,opts,cb,extra=''){
+  $('#dTitle').textContent=title;
+  $('#dBody').innerHTML=extra+'<div class="grid">'+opts.map((o,i)=>`<button type="button" data-i="${i}" class="${o.c||''}">${esc(o.l)}</button>`).join('')+'</div>';
+  $$('#dBody [data-i]').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.i];const inp=$('#dBody input');$('#dlg').close();cb(o,inp?inp.value.trim():'')});
+  $('#dlg').showModal();const f=$('#dBody input');if(f)f.focus()}
+
+const RHY=[{l:'VF',c:'b-red'},{l:'Pulseless VT',c:'b-red'},{l:'PEA'},{l:'Asystole'},{l:'มีชีพจร (ROSC)',c:'b-ok'}];
+function doRhythm(l){closePop();
+  if(l.startsWith('มีชีพจร')){ACT.rosc();return}
+  if(!S.pauseAt)S.pauseAt=now();
+  const sh=/V/.test(l);S.lastRhythm=l;
+  log('Rhythm: '+l+(sh?' (shockable)':' (non-shockable)')+' · หยุดกด '+Math.round((now()-S.pauseAt)/1000)+' วินาที','rhy');
+  if(sh){setTimeout(()=>ACT.shock(),50)}else{newCycle(); if(!S.adrCount)toast('Asystole/PEA → ให้ Adrenaline โดยเร็วที่สุด')}}
+/* ---------- 2-minute popup ---------- */
+const pop=$('#pop');
+$('#popR').innerHTML=RHY.map((o,i)=>`<button type="button" data-r="${i}" class="${o.c||''}">${esc(o.l)}</button>`).join('');
+$$('#popR [data-r]').forEach(b=>b.onclick=()=>{audio();doRhythm(RHY[+b.dataset.r].l)});
+const apop=$('#apop');
+function openApop(){if(apop.open||pop.open)return;if($('#dlg').open)$('#dlg').close();
+  $('#apNo').textContent=S.adrCount+1;$('#apLast').textContent=S.adrAt?hhmm(S.adrAt):'-';$('#apInt').textContent=S.adrInt/60;
+  try{apop.showModal()}catch(e){apop.setAttribute('open','')}}
+function closeApop(){if(apop.open)apop.close()}
+apop.addEventListener('cancel',e=>{e.preventDefault()});
+$('#apGive').onclick=()=>{audio();closeApop();giveAdr()};
+$('#apMute').onclick=()=>{alarm.adr.ack=true;$('#tAdr').classList.remove('due')};
+$('#apLater').onclick=()=>{closeApop()};
+function openPop(){if(pop.open)return;if($('#dlg').open)$('#dlg').close();if(apop.open){closeApop();alarm.adr.popped=false}S.pauseAt=S.pauseAt||now();$('#popNo').textContent=S.cycleNo;try{pop.showModal()}catch(e){pop.setAttribute('open','')}}
+function closePop(){if(pop.open)pop.close()}
+pop.addEventListener('cancel',e=>{e.preventDefault()});
+$('#popMute').onclick=()=>{alarm.cpr.ack=true;$('#tCpr').classList.remove('due')};
+$('#popCont').onclick=()=>{closePop();newCycle()};
+function drugDlg(name,doses,hint){if(!S.startAt){toast('กด “เริ่ม CODE” ก่อน');return}
+  choose(name,doses.map((d,i)=>({l:d,c:i?'':'b-blue'})).concat([{l:'ระบุเอง'}]),(o,v)=>{
+    const dose=o.l==='ระบุเอง'?(v||'ไม่ระบุขนาด'):o.l+' IV'+(v?' · '+v:'');
+    const n=S.events.filter(e=>e.text.startsWith(name+' ')).length+1;
+    log(name+' '+dose+' (ครั้งที่ '+n+')','drug')},
+  `<p class="hint">${esc(hint)}</p><label>ขนาดที่ให้จริง / หมายเหตุ<input placeholder="เช่น 30 mL, ให้ทาง IO"></label>`)}
+const ACT={
+  rhythm(){if(!running()){toast('กด “เริ่ม CODE” ก่อน');return}
+    if(!S.pauseAt)S.pauseAt=now();
+    choose('ผลตรวจ Rhythm / ชีพจร',RHY,o=>doRhythm(o.l))},
+  shock(){if(!running()){toast('กด “เริ่ม CODE” ก่อน');return}
+    choose('⚡ Shock — พลังงาน',[{l:'120 J'},{l:'150 J'},{l:'200 J',c:'b-red'},{l:'360 J'},{l:'ระบุเอง'}],(o,v)=>{
+      const j=o.l==='ระบุเอง'?(v?v+' J':'ไม่ระบุ J'):o.l;S.shocks++;log('⚡ Shock ครั้งที่ '+S.shocks+' · '+j,'shock');newCycle();
+      if(S.shocks===2&&!S.adrCount)toast('หลัง shock ครั้งที่ 2: พิจารณาให้ Adrenaline');
+      if(S.shocks===3&&!S.amio&&!S.lido)toast('หลัง shock ครั้งที่ 3: พิจารณา Amiodarone/Lidocaine');
+    },'<label>พลังงานกรณีระบุเอง (J)<input id="jIn" inputmode="numeric" placeholder="เช่น 170"></label><p class="hint" style="margin-top:8px">ใช้พลังงานตามผู้ผลิต ถ้าไม่ทราบใช้ค่าสูงสุดของเครื่อง</p>')},
+  adr(){if(!running()){toast('กด “เริ่ม CODE” ก่อน');return}giveAdr()},
+  amio(){const d=S.amio?'150 mg':'300 mg';choose('Amiodarone',[{l:d+' IV/IO',c:'b-blue'},{l:(S.amio?'300 mg':'150 mg')+' IV/IO'}],o=>{S.amio++;log('Amiodarone '+o.l+' (ครั้งที่ '+S.amio+')','drug')})},
+  lido(){const w=parseFloat(S.info.wt);const r=S.lido?[0.5,0.75]:[1,1.5];const mg=w?` ≈ ${Math.round(w*r[0])}–${Math.round(w*r[1])} mg`:'';
+    choose('Lidocaine',[{l:'บันทึก',c:'b-blue'}],(o,v)=>{S.lido++;log('Lidocaine '+(v||r.join('–')+' mg/kg')+' IV/IO (ครั้งที่ '+S.lido+')','drug')},
+    `<p class="hint">ครั้ง${S.lido?'ที่สอง':'แรก'} ${r.join('–')} mg/kg${mg}</p><label>ขนาดที่ให้จริง<input placeholder="เช่น 60 mg"></label>`)},
+  bicarb(){const w=parseFloat(S.info.wt);
+    drugDlg('7.5% NaHCO₃',['50 mL (44.6 mEq)','100 mL (89 mEq)'],`1 mEq/kg IV${w?` · น้ำหนัก ${w} kg ≈ ${Math.round(w)} mEq ≈ ${Math.round(w/0.892)} mL`:''} · ใช้เมื่อสงสัย hyperkalemia, severe metabolic acidosis, TCA overdose · flush สายก่อน/หลังให้ ห้ามให้ร่วมสายกับ Calcium/Adrenaline`)},
+  glu(){drugDlg('50% Glucose',['50 mL','25 mL'],'ใช้เมื่อมี hypoglycemia หรือให้ร่วมกับ insulin รักษา hyperkalemia · ตรวจ DTX ก่อน/หลังให้')},
+  calc(){drugDlg('10% Calcium gluconate',['10 mL (1 g)','20 mL (2 g)','30 mL (3 g)'],'ใช้เมื่อสงสัย hyperkalemia, hypocalcemia, hypermagnesemia หรือ CCB overdose · flush สายก่อนให้ ห้ามให้ร่วมสายกับ NaHCO₃')},
+  iv(){choose('เปิดเส้น',[{l:'IV'},{l:'IO'}],(o,v)=>log('เปิด '+o.l+(v?' · '+v:''),'proc'),'<label>ตำแหน่ง / เบอร์<input placeholder="เช่น 18G แขนขวา"></label>')},
+  airway(){choose('Advanced airway',[{l:'ETT'},{l:'SGA'}],(o,v)=>log('ใส่ '+o.l+(v?' · '+v:'')+' → ช่วยหายใจ 1 ครั้งทุก 6 วินาที กดหน้าอกต่อเนื่อง','proc'),'<label>ขนาด / ระดับ / ETCO₂<input placeholder="เช่น ETT 7.5 ลึก 22 cm, ETCO₂ 18"></label>')},
+  other(){choose('บันทึกอื่น ๆ',[{l:'บันทึก',c:'b-blue'}],(o,v)=>{if(v)log(v,'other')},'<label>รายละเอียด<input placeholder="เช่น NaHCO₃ 50 mEq, Calcium gluconate 1 g, ETCO₂ 25"></label>')},
+  swap(){if(!running())return;log('เปลี่ยนคนกดหน้าอก','cpr')},
+  rosc(){if(!S.startAt)return;S.endAt=now();S.info.out=S.info.out||'ROSC';log('✔ ROSC · คลำชีพจรได้ → Post-cardiac arrest care','rosc');beep(660,250,2);say('มีชีพจรกลับมา')},
+  end(){if(!running())return;choose('ยุติการช่วยชีวิต?',[{l:'ยืนยันยุติ',c:'b-red'}],(o,v)=>{S.endAt=now();log('ยุติการช่วยชีวิต'+(v?' · '+v:''),'end')},'<label>เหตุผล / ผู้สั่ง<input placeholder="เช่น แพทย์ ... สั่งยุติ"></label>')},
+  undo(){const e=S.events.pop();if(!e){return}
+    const t=e.text;
+    if(/^⚡ Shock/.test(t))S.shocks=Math.max(0,S.shocks-1);
+    if(/^Adrenaline/.test(t)){S.adrCount=Math.max(0,S.adrCount-1);const p=[...S.events].reverse().find(x=>/^Adrenaline/.test(x.text));S.adrAt=p?p.t:null}
+    if(/^Amiodarone/.test(t))S.amio=Math.max(0,S.amio-1);
+    if(/^Lidocaine/.test(t))S.lido=Math.max(0,S.lido-1);
+    if(e.kind==='rosc'||e.kind==='end')S.endAt=null;
+    if(/^เริ่ม CPR \(/.test(t)){S.startAt=null;S.cycleStart=null;S.cycleNo=0}
+    save();render();toast('ยกเลิก: '+t)}
+};
+
+/* ---------- render ---------- */
+function render(){
+  $('#log').innerHTML=S.events.length?S.events.map((e,i)=>`<li class="${esc(e.kind)}"><div class="tm num"><b>${hhmm(e.t)}</b><small>นาทีที่ ${elapsed(e.t)}</small></div><span class="dot"></span><div class="tx">${esc(e.text)}</div><button class="x" type="button" data-del="${i}" aria-label="ลบรายการ">ลบ</button></li>`).reverse().join(''):'<li class="empty" style="display:block">ยังไม่มีรายการ — กด “เริ่ม CODE” เมื่อเริ่มกดหน้าอก</li>';
+  $('#evN').textContent=S.events.length?S.events.length+' รายการ':'';
+  const dur=S.startAt?mm2(((S.endAt||now())-S.startAt)/1000):'--';
+  $('#cnt').innerHTML=[['รอบ CPR',S.cycleNo],['Shock',S.shocks],['Adrenaline',S.adrCount+' mg'],['Amiodarone',S.amio],['Lidocaine',S.lido],...OTH.map(n=>[n,cntOf(n)]).filter(x=>x[1]),['ระยะเวลา',dur]].map(([a,b])=>`<div><small>${esc(a)}</small><b class="num">${esc(b)}</b></div>`).join('');
+  const bs=$('#bStart');bs.className='start'+(S.endAt?' re':S.startAt?' run':'');
+  bs.innerHTML=(S.startAt&&!S.endAt?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>CODE กำลังดำเนินการ':'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'+(S.endAt?'เริ่ม CPR อีกครั้ง (re-arrest)':'เริ่ม CODE / เริ่มกดหน้าอก'));
+  $('#bSound').innerHTML=icon(S.muted?'mute':'sound')+'เสียง '+(S.muted?'ปิด':'เปิด');$('#bSound').setAttribute('aria-pressed',!S.muted);
+  $('#bVoice').innerHTML=icon('voice')+'เสียงพูด '+(S.voice?'เปิด':'ปิด');$('#bVoice').setAttribute('aria-pressed',!!S.voice);
+  tick()}
+
+function setAlarm(k,el,state,msg){
+  const A=alarm[k];el.classList.toggle('pre',state==='pre');el.classList.toggle('due',state==='due'&&!A.ack);
+  if(state!==A.state){A.state=state;A.last=0;if(state==='pre'){beep(k==='cpr'?740:520,160,2);say(msg)}if(state==='due'){A.ack=false}}
+  if(state==='due'&&!A.ack&&now()-A.last>4000){A.last=now();beep(k==='cpr'?988:660,220,3,100);if(A.lastSay!==S.cycleNo+k+S.adrCount){A.lastSay=S.cycleNo+k+S.adrCount;say(msg)}}
+}
+function tick(){
+  $('#clock').textContent=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const C=$('#tCpr'),D=$('#tAdr'),lv=$('#live');
+  const st=!S.startAt?0:S.endAt?2:1;
+  lv.className='live'+(st===1?' on':st===2?' done':'');$('#liveT').textContent=['STANDBY','CODE','ENDED'][st];
+  $('#mon').classList.toggle('run',st===1);
+  const rp=(id,p)=>$(id).style.setProperty('--p',Math.max(0,Math.min(1,p)).toFixed(4));
+  rp('#rCpr',st===1?(now()-S.cycleStart)/1000/CYCLE:0);
+  rp('#rAdr',st===1&&S.adrAt?(now()-S.adrAt)/1000/S.adrInt:0);
+  if(!S.startAt){$('#vTotal').textContent='00:00';$('#sTotal').textContent='ยังไม่เริ่ม';$('#vCpr').textContent='2:00';$('#sCpr').textContent='นับถอยหลัง';$('#cycNo').textContent='';$('#vAdr').textContent='--:--';$('#sAdr').textContent='ยังไม่ได้ให้';$('#adrNo').textContent='';[C,D].forEach(e=>e.classList.remove('pre','due'));return}
+  const end=S.endAt||now();
+  $('#vTotal').textContent=mm2((end-S.startAt)/1000);
+  $('#sTotal').textContent=S.endAt?'หยุดแล้ว '+hhmm(S.endAt):'เริ่ม '+hhmm(S.startAt);
+  $('#cycNo').textContent=S.cycleNo?'#'+S.cycleNo:'';
+  $('#adrNo').textContent=S.adrCount?'× '+S.adrCount:'';
+  if(S.endAt){closePop();closeApop();$('#vCpr').textContent='—';$('#sCpr').textContent='หยุด CPR';$('#vAdr').textContent='—';$('#sAdr').textContent=S.adrCount?'ให้ล่าสุด '+hhmm(S.adrAt):'';[C,D].forEach(e=>e.classList.remove('pre','due'));return}
+  const pre=S.preSec;
+  const left=CYCLE-(now()-S.cycleStart)/1000;
+  if(left>0){$('#vCpr').textContent=mmss(Math.ceil(left));$('#sCpr').textContent=left<=pre?'เตรียมตรวจ rhythm / เปลี่ยนคนกด':'กดหน้าอก 100–120/นาที';setAlarm('cpr',C,left<=pre?'pre':'','เตรียมตรวจจังหวะหัวใจ และเปลี่ยนคนกด')}
+  else{const over=-left;$('#vCpr').textContent='+'+mmss(over);$('#sCpr').textContent='ครบ 2 นาที → ตรวจ rhythm (หยุดกด ≤10 วิ)';setAlarm('cpr',C,'due','ครบสองนาที ตรวจจังหวะหัวใจ');
+    if(!alarm.cpr.popped){alarm.cpr.popped=true;openPop()}
+    $('#popOver').textContent='+'+mmss(over)}
+  if(!S.adrAt){$('#vAdr').textContent='--:--';$('#sAdr').textContent='ยังไม่ได้ให้';setAlarm('adr',D,'','')}
+  else{const l=S.adrInt-(now()-S.adrAt)/1000;
+    if(l>0){$('#vAdr').textContent=mmss(Math.ceil(l));$('#sAdr').textContent=l<=Math.max(pre,30)?'เตรียมยา Adrenaline':'ให้ล่าสุด '+hhmm(S.adrAt);setAlarm('adr',D,l<=Math.max(pre,30)?'pre':'','เตรียมยาอะดรีนาลีน')}
+    else{$('#vAdr').textContent='+'+mmss(-l);$('#sAdr').textContent='ถึงเวลาให้ Adrenaline';setAlarm('adr',D,'due','ถึงเวลาให้อะดรีนาลีน');
+      $('#apOver').textContent='+'+mmss(-l);
+      if(!alarm.adr.popped&&!pop.open){alarm.adr.popped=true;openApop()}}}
+}
+
+/* ---------- summary ---------- */
+function summary(){const i=S.info,L=[];
+  L.push('บันทึกการช่วยฟื้นคืนชีพ (CPR Record)');
+  L.push(`ผู้ป่วย: ${i.name||'-'}  HN: ${i.hn||'-'}  AN: ${i.an||'-'}  อายุ: ${i.age||'-'}  น้ำหนัก: ${i.wt||'-'} kg`);
+  L.push(`หอ/เตียง: ${i.bed||'-'}  Dx: ${i.dx||'-'}`);
+  L.push(`พบหมดสติ: ${i.found||'-'}  ${i.wit||''}  Rhythm แรก: ${i.r1||'-'}  สาเหตุที่สงสัย: ${i.cause||'-'}`);
+  if(S.startAt)L.push(`เริ่ม CPR: ${hhmm(S.startAt)}  สิ้นสุด: ${S.endAt?hhmm(S.endAt):'-'}  รวม: ${mm2(((S.endAt||now())-S.startAt)/1000)}`);
+  L.push(`รอบ CPR ${S.cycleNo} · Shock ${S.shocks} · Adrenaline ${S.adrCount} mg · Amiodarone ${S.amio} ครั้ง · Lidocaine ${S.lido} ครั้ง`);
+  L.push('ยาอื่น: '+othTxt());
+  L.push(`ผลลัพธ์: ${i.out||'-'}`);
+  L.push(`ทีม: Leader ${i.lead||'-'} / Airway ${i.air||'-'} / กด ${i.comp||'-'} / Defib ${i.defib||'-'} / ยา ${i.med||'-'} / บันทึก ${i.rec||'-'}`);
+  const h=HT.filter((x,k)=>S.ht[k]);if(h.length)L.push('5H/5T ที่ประเมิน: '+h.join(', '));
+  L.push('','Timeline:');S.events.forEach(e=>L.push(`${hhmm(e.t)} [${elapsed(e.t)}] ${e.text}`));
+  if(i.note)L.push('','หมายเหตุ: '+i.note);
+  return L.join('\n')}
+
+/* ---------- PDF ---------- */
+let DL;
+const localDL={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return{status:'saved'}}};
+try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{DL=null});else DL=localDL}catch(e){DL=localDL}
+const loadLib=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){res();return}const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+function buildReport(){const i=S.info,v=x=>esc(x||'-');
+  const dur=S.startAt?mm2(((S.endAt||now())-S.startAt)/1000):'-';
+  const d=new Date(S.startAt||now()).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
+  const kv=(a)=>'<table>'+a.map(r=>'<tr>'+r.map(([k,x])=>`<td class="k">${k}</td><td>${x}</td>`).join('')+'</tr>').join('')+'</table>';
+  const ht=HT.map((h,k)=>`${S.ht[k]?'☑':'☐'} ${esc(h)}`).join('&nbsp;&nbsp; ');
+  $('#rep').innerHTML=`<h1>บันทึกการช่วยฟื้นคืนชีพ (CPR Record)</h1><div>วันที่ ${esc(d)}</div>
+  <h3>ข้อมูลผู้ป่วย</h3>${kv([[['ชื่อ–สกุล',v(i.name)],['HN / AN',v(i.hn)+' / '+v(i.an)]],[['อายุ',v(i.age)+' ปี'],['น้ำหนัก',v(i.wt)+' kg']],[['หอ / เตียง',v(i.bed)],['การวินิจฉัย',v(i.dx)]],[['พบหมดสติ',v(i.found)],['Witnessed',v(i.wit)]],[['Rhythm แรก',v(i.r1)],['สาเหตุที่สงสัย',v(i.cause)]]])}
+  <h3>สรุปการช่วยชีวิต</h3>${kv([[['เริ่ม CPR',S.startAt?hhmm(S.startAt):'-'],['สิ้นสุด',S.endAt?hhmm(S.endAt):'-']],[['ระยะเวลารวม',dur],['ผลลัพธ์',v(i.out)]],[['รอบ CPR',S.cycleNo],['Shock',S.shocks+' ครั้ง']],[['Adrenaline',S.adrCount+' mg'],['Amiodarone / Lidocaine',S.amio+' / '+S.lido+' ครั้ง']],[['7.5% NaHCO₃',cntOf(OTH[0])+' ครั้ง'],['50% Glucose',cntOf(OTH[1])+' ครั้ง']],[['10% Ca gluconate',cntOf(OTH[2])+' ครั้ง'],['','']]])}
+  <h3>ทีมช่วยชีวิต</h3>${kv([[['Team leader',v(i.lead)],['Airway',v(i.air)]],[['กดหน้าอก',v(i.comp)],['Defib / Monitor',v(i.defib)]],[['ให้ยา',v(i.med)],['ผู้บันทึก',v(i.rec)]]])}
+  <h3>Timeline</h3><table><thead><tr><th style="width:15%">เวลา</th><th style="width:13%">นาทีที่</th><th>เหตุการณ์</th></tr></thead><tbody>${S.events.map(e=>`<tr class="${esc(e.kind)}"><td>${hhmm(e.t)}</td><td>${elapsed(e.t)}</td><td>${esc(e.text)}</td></tr>`).join('')||'<tr><td colspan="3">ไม่มีรายการ</td></tr>'}</tbody></table>
+  <h3>5H / 5T ที่ประเมิน</h3><div class="blk">${ht}</div>
+  <h3>หมายเหตุ</h3><div class="blk" style="white-space:pre-wrap;min-height:40px">${v(i.note)}</div>
+  <div class="sig blk"><div>ผู้บันทึก<br>${v(i.rec)}</div><div>Team leader<br>${v(i.lead)}</div></div>
+  <div class="blk" style="margin-top:18px;font-size:11px;color:#666">อ้างอิง ACLS Algorithm, Thai Resuscitation Council มิ.ย. 2569 · พิมพ์เมื่อ ${hhmm(now())}</div>`}
+async function makePdf(btn){
+  if(DL===null||(DL===undefined&&!(window.claude&&claude.use))){toast('อุปกรณ์นี้ดาวน์โหลดไม่ได้ ใช้ “คัดลอกสรุป” แทน');return}
+  btn.disabled=true;const old=btn.textContent;btn.textContent='กำลังสร้าง PDF…';
+  try{
+    if(DL===undefined)DL=await claude.use('downloads');
+    if(!DL)throw {code:'unavailable'};
+    await loadLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    buildReport();await document.fonts.ready;
+    const rep=$('#rep'),top=rep.getBoundingClientRect().top,W=794,PH=Math.round(W*297/210),PAD=40;
+    const cuts=[...rep.querySelectorAll('tr,.blk')].map(el=>Math.round(el.getBoundingClientRect().bottom-top)).sort((a,b)=>a-b);
+    const total=rep.scrollHeight,SC=2;
+    const cv=await html2canvas(rep,{scale:SC,backgroundColor:'#ffffff',windowWidth:W});
+    const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});let start=0,page=0;
+    while(start<total-2){
+      const room=PH-(page?PAD:0)-PAD;let end=start+room;
+      if(end<total){const c=cuts.filter(x=>x>start+40&&x<=end);if(c.length)end=c[c.length-1]}else end=total;
+      const pc=document.createElement('canvas');pc.width=W*SC;pc.height=PH*SC;const g=pc.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
+      const off=page?PAD:0;g.drawImage(cv,0,start*SC,W*SC,(end-start)*SC,0,off*SC,W*SC,(end-start)*SC);
+      g.fillStyle='#666';g.font=`${11*SC}px sans-serif`;g.fillText('หน้า '+(page+1),(W-80)*SC,(PH-16)*SC);
+      if(page)pdf.addPage();pdf.addImage(pc.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);
+      start=end;page++}
+    const blob=pdf.output('blob');
+    const fn=`CPR_${(S.info.hn||'record').replace(/[^\w-]/g,'')}_${new Date(S.startAt||now()).toISOString().slice(0,10)}.pdf`;
+    await DL.save({filename:fn,data:blob});toast('บันทึก PDF แล้ว');
+  }catch(e){const c=e&&e.code;
+    if(c==='declined')toast('ยกเลิกการดาวน์โหลด');
+    else if(c==='host_unavailable')toast('แอปนี้บันทึกไฟล์ไม่ได้ — เปิดในเบราว์เซอร์แทน');
+    else if(c==='rate_limited')toast('รอสักครู่แล้วลองใหม่');
+    else if(c)toast('ดาวน์โหลดไม่ได้ในหน้านี้ ใช้ “คัดลอกสรุป” แทน');
+    else toast('สร้าง PDF ไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  }finally{btn.disabled=false;btn.textContent=old;$('#rep').innerHTML=''}}
+
+/* ---------- wake lock ---------- */
+let wl=null;async function keepAwake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running())keepAwake()});
+
+/* ---------- icons ---------- */
+function icon(n){return `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||''}</svg>`}
+$$('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.ic)));
+
+/* ---------- bind ---------- */
+$('#ht').innerHTML=HT.map((h,k)=>`<label><input type="checkbox" data-ht="${k}">${esc(h)}</label>`).join('');
+$$('[data-ht]').forEach(c=>{c.checked=!!S.ht[c.dataset.ht];c.onchange=()=>{S.ht[c.dataset.ht]=c.checked;save()}});
+$$('[data-k]').forEach(f=>{f.value=S.info[f.dataset.k]||'';f.oninput=f.onchange=()=>{S.info[f.dataset.k]=f.value;save()}});
+$('#adrInt').value=S.adrInt;$('#preSec').value=S.preSec;
+$('#adrInt').onchange=e=>{S.adrInt=+e.target.value;save();tick()};
+$('#preSec').onchange=e=>{S.preSec=+e.target.value;save();tick()};
+$('#bStart').onclick=startCode;
+$$('[data-act]').forEach(b=>b.onclick=()=>{audio();ACT[b.dataset.act]()});
+function tapAdr(){audio();if(!running()){toast('กด “เริ่ม CODE” ก่อน');return}
+  const ok=()=>{giveAdr();toast('บันทึก Adrenaline 1 mg ครั้งที่ '+S.adrCount+' · กดผิด ใช้ “ยกเลิกล่าสุด”')};
+  if(S.adrAt&&now()-S.adrAt<60000){choose('เพิ่งให้ Adrenaline ไปเมื่อ '+Math.round((now()-S.adrAt)/1000)+' วินาทีที่แล้ว บันทึกซ้ำ?',[{l:'ยืนยันบันทึก',c:'b-blue solid'}],ok);return}
+  ok()}
+$('#tAdr').onclick=tapAdr;
+$('#tAdr').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapAdr()}};
+$$('[data-ack]').forEach(b=>b.onclick=()=>{const k=b.dataset.ack;alarm[k].ack=true;b.closest('.t').classList.remove('due');if(k==='cpr'&&running())openPop();if(k==='adr'&&running())openApop()});
+$('#log').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;choose('ลบรายการนี้?',[{l:'ลบ',c:'b-red'}],()=>{const ev=S.events[i];S.events.splice(i,1);S.events.push(ev);ACT.undo()},`<p>${esc(hhmm(S.events[i].t)+' '+S.events[i].text)}</p>`)};
+$('#dCancel').onclick=()=>{$('#dlg').close()};
+$('#bSound').onclick=()=>{S.muted=!S.muted;save();render();if(!S.muted)beep()};
+$('#bVoice').onclick=()=>{S.voice=!S.voice;save();render();say('เปิดเสียงพูดแล้ว')};
+$('#bTest').onclick=()=>{audio();const m=S.muted;S.muted=false;beep(988,220,3,100);S.muted=m;if(S.voice)say('ทดสอบเสียง')};
+$('#bPdf').onclick=e=>makePdf(e.currentTarget);
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('คัดลอกสรุปแล้ว — วางในเวชระเบียนได้เลย')}catch(e){choose('คัดลอกด้วยตนเอง',[],()=>{},`<textarea style="min-height:260px" readonly>${esc(summary())}</textarea>`)}};
+$('#bNew').onclick=()=>choose('เริ่มเคสใหม่? ข้อมูลเคสนี้จะถูกล้าง',[{l:'ล้างและเริ่มใหม่',c:'b-red'}],()=>{const k={muted:S.muted,voice:S.voice,adrInt:S.adrInt,preSec:S.preSec};S=Object.assign(blank(),k);save();$$('[data-k]').forEach(f=>f.value='');$$('[data-ht]').forEach(c=>c.checked=false);render()},'<p class="hint">ควรกด “คัดลอกสรุปทั้งหมด” ก่อน</p>');
+setInterval(tick,250);
+render();
+}
+</script>
+</body>
+</html>
